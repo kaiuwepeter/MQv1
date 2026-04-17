@@ -1,0 +1,131 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "plex musik",
+      "intents": [
+        {
+          "name": "PlaySongIntent",
+          "slots": [
+            {
+              "name": "song",
+              "type": "AMAZON.MusicRecording"
+            },
+            {
+              "name": "artist",
+              "type": "AMAZON.MusicGroup"
+            }
+          ],
+          "samples": [
+            "spiele {song}",
+            "spiele den song {song}",
+            "spiele das lied {song}",
+            "spiele {song} von {artist}",
+            "spiele den song {song} von {artist}",
+            "spiele das lied {song} von {artist}",
+            "starte {song}",
+            "starte {song} von {artist}",
+            "leg {song} auf",
+            "leg {song} von {artist} auf"
+          ]
+        },
+        {
+          "name": "PlayArtistIntent",
+          "slots": [
+            {
+              "name": "artist",
+              "type": "AMAZON.MusicGroup"
+            }
+          ],
+          "samples": [
+            "spiele musik von {artist}",
+            "spiele songs von {artist}",
+            "spiele lieder von {artist}",
+            "spiele {artist}",
+            "starte musik von {artist}",
+            "ich möchte {artist} hören",
+            "etwas von {artist}"
+          ]
+        },
+        {
+          "name": "PlayAlbumIntent",
+          "slots": [
+            {
+              "name": "album",
+              "type": "AMAZON.MusicAlbum"
+            },
+            {
+              "name": "artist",
+              "type": "AMAZON.MusicGroup"
+            }
+          ],
+          "samples": [
+            "spiele das album {album}",
+            "spiele {album}",
+            "spiele das album {album} von {artist}",
+            "starte das album {album}",
+            "starte das album {album} von {artist}",
+            "leg das album {album} auf",
+            "leg {album} auf"
+          ]
+        },
+        {
+          "name": "PlayPlaylistIntent",
+          "slots": [
+            {
+              "name": "playlistName",
+              "type": "AMAZON.MusicPlaylist"
+            }
+          ],
+          "samples": [
+            "spiele die playlist {playlistName}",
+            "spiele playlist {playlistName}",
+            "starte die playlist {playlistName}",
+            "starte playlist {playlistName}",
+            "leg die playlist {playlistName} auf",
+            "öffne playlist {playlistName}"
+          ]
+        },
+        {
+          "name": "AMAZON.PauseIntent"
+        },
+        {
+          "name": "AMAZON.ResumeIntent"
+        },
+        {
+          "name": "AMAZON.NextIntent"
+        },
+        {
+          "name": "AMAZON.PreviousIntent"
+        },
+        {
+          "name": "AMAZON.StopIntent"
+        },
+        {
+          "name": "AMAZON.CancelIntent"
+        },
+        {
+          "name": "AMAZON.HelpIntent"
+        },
+        {
+          "name": "AMAZON.RepeatIntent"
+        },
+        {
+          "name": "AMAZON.ShuffleOnIntent"
+        },
+        {
+          "name": "AMAZON.ShuffleOffIntent"
+        },
+        {
+          "name": "AMAZON.LoopOnIntent"
+        },
+        {
+          "name": "AMAZON.LoopOffIntent"
+        },
+        {
+          "name": "AMAZON.StartOverIntent"
+        }
+      ],
+      "types": []
+    }
+  }
+}

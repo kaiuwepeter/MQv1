@@ -1,0 +1,175 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Alexa Plex Music Skill — skill Lambda + OAuth bridge + shared DynamoDB tables
+
+# ---------------------------------------------------------------------------
+# Parameters
+# ---------------------------------------------------------------------------
+Parameters:
+  PlexClientId:
+    Type: String
+    Description: >
+      UUID that uniquely identifies this Alexa skill to Plex.
+      Generate once with: python3 -c "import uuid; print(uuid.uuid4())"
+    Default: "alexa-plex-music-skill-v1"
+
+  AlexaSkillId:
+    Type: String
+    Description: >
+      Alexa Skill ID (amzn1.ask.skill.xxxxxxxx) — used to restrict which skill
+      can invoke the skill Lambda. Leave empty to skip the trigger restriction.
+    Default: ""
+
+Conditions:
+  HasSkillId: !Not [!Equals [!Ref AlexaSkillId, ""]]
+
+# ---------------------------------------------------------------------------
+# Globals
+# ---------------------------------------------------------------------------
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 15
+    MemorySize: 256
+    Environment:
+      Variables:
+        PLEX_CLIENT_ID: !Ref PlexClientId
+
+# ---------------------------------------------------------------------------
+# Resources
+# ---------------------------------------------------------------------------
+Resources:
+
+  # ---- DynamoDB: per-user playback queue ----
+  SkillStateTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: plex-skill-state
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+
+  # ---- DynamoDB: OAuth PIN / code state ----
+  OAuthStateTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: plex-oauth-state
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+
+  # ---- IAM: shared policy for DynamoDB access ----
+  DynamoPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action:
+              - dynamodb:GetItem
+              - dynamodb:PutItem
+              - dynamodb:DeleteItem
+              - dynamodb:UpdateItem
+              - dynamodb:Query
+              - dynamodb:Scan
+            Resource:
+              - !GetAtt SkillStateTable.Arn
+              - !GetAtt OAuthStateTable.Arn
+
+  # ---- Lambda: main Alexa skill handler ----
+  SkillFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: plex-music-skill
+      CodeUri: ../lambda/
+      Handler: skill_handler.lambda_handler
+      Description: Handles all Alexa intents for the Plex Music Skill
+      Policies:
+        - !Ref DynamoPolicy
+      Environment:
+        Variables:
+          DYNAMODB_TABLE: !Ref SkillStateTable
+      Events:
+        AlexaTrigger:
+          Type: AlexaSkill
+          Properties:
+            SkillId: !If [HasSkillId, !Ref AlexaSkillId, !Ref "AWS::NoValue"]
+
+  # ---- Lambda: OAuth bridge ----
+  OAuthBridgeFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: plex-oauth-bridge
+      CodeUri: ../oauth_bridge/
+      Handler: handler.lambda_handler
+      Description: Bridges Plex PIN-based OAuth to standard OAuth 2.0 for Alexa Account Linking
+      Policies:
+        - !Ref DynamoPolicy
+      Environment:
+        Variables:
+          DYNAMODB_TABLE: !Ref OAuthStateTable
+          API_BASE_URL: !Sub "https://${OAuthApi}.execute-api.${AWS::Region}.amazonaws.com/prod"
+      Events:
+        Authorize:
+          Type: Api
+          Properties:
+            RestApiId: !Ref OAuthApi
+            Path: /oauth/authorize
+            Method: GET
+        Callback:
+          Type: Api
+          Properties:
+            RestApiId: !Ref OAuthApi
+            Path: /oauth/callback
+            Method: GET
+        Token:
+          Type: Api
+          Properties:
+            RestApiId: !Ref OAuthApi
+            Path: /oauth/token
+            Method: POST
+
+  # ---- API Gateway for OAuth bridge ----
+  OAuthApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      Name: plex-oauth-api
+      StageName: prod
+      EndpointConfiguration: REGIONAL
+      Cors:
+        AllowOrigin: "'https://app.plex.tv'"
+        AllowHeaders: "'Content-Type'"
+        AllowMethods: "'GET,POST,OPTIONS'"
+
+# ---------------------------------------------------------------------------
+# Outputs
+# ---------------------------------------------------------------------------
+Outputs:
+  SkillFunctionArn:
+    Description: ARN of the Alexa skill Lambda — paste into the Alexa Developer Console
+    Value: !GetAtt SkillFunction.Arn
+
+  OAuthAuthorizeUrl:
+    Description: >
+      Paste into Alexa Developer Console → Account Linking → Authorization URI
+    Value: !Sub "https://${OAuthApi}.execute-api.${AWS::Region}.amazonaws.com/prod/oauth/authorize"
+
+  OAuthTokenUrl:
+    Description: >
+      Paste into Alexa Developer Console → Account Linking → Access Token URI
+    Value: !Sub "https://${OAuthApi}.execute-api.${AWS::Region}.amazonaws.com/prod/oauth/token"
